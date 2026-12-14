@@ -1,0 +1,51 @@
+---
+- name: Deploy DevOps final stack
+  hosts: localhost
+  connection: local
+  become: false
+  vars:
+    deploy_dir: /opt/devops-final
+
+  tasks:
+    - name: Gather installed packages
+      ansible.builtin.package_facts:
+        manager: auto
+
+    - name: Install Docker if it is not installed
+      ansible.builtin.apt:
+        name: docker.io
+        state: present
+        update_cache: true
+      become: true
+      when: "'docker.io' not in ansible_facts.packages"
+
+    - name: Create deploy directory
+      ansible.builtin.file:
+        path: "{{ deploy_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Copy docker-compose.yml
+      ansible.builtin.copy:
+        src: docker-compose.yml
+        dest: "{{ deploy_dir }}/docker-compose.yml"
+        mode: "0644"
+
+    - name: Copy prometheus.yml
+      ansible.builtin.copy:
+        src: prometheus.yml
+        dest: "{{ deploy_dir }}/prometheus.yml"
+        mode: "0644"
+
+    - name: Copy Grafana provisioning
+      ansible.builtin.copy:
+        src: grafana/
+        dest: "{{ deploy_dir }}/grafana/"
+        mode: "0644"
+
+    - name: Start the stack
+      ansible.builtin.command: docker compose up -d
+      args:
+        chdir: "{{ deploy_dir }}"
+      register: compose_up
+      changed_when: "'Started' in (compose_up.stderr | default('')) or 'Created' in (compose_up.stderr | default('')) or 'Recreated' in (compose_up.stderr | default(''))"
